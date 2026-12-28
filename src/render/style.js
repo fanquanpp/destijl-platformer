@@ -130,7 +130,7 @@ export function disposeTree(root) {
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const m of mats) {
         if (!m || [...cache.values()].includes(m)) continue;
-        if (m.map) m.map.dispose();
+        // AssetLibrary owns shared painting textures across level changes.
         m.dispose();
       }
     }

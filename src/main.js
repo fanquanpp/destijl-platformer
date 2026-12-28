@@ -10,8 +10,10 @@
  * States: boot → menu ⇄ levels/howto/credits/settings, menu → intro → playing
  * ⇄ paused, playing → clear → (next level | victory), playing → gameover.
  */
+import { Session } from './game/session.js';
 import * as THREE from 'three';
 import { PALETTE, SIM, PLAYER, SCORE, LEVEL_ORDER } from './config.js';
+import { bindingsFor } from './core/bindings.js';
 import { Input } from './core/input.js';
 import { AudioEngine } from './core/audio.js';
 import { AssetLibrary } from './core/assets.js';
@@ -21,9 +23,10 @@ import { Player } from './game/player.js';
 import { Level } from './game/level.js';
 import { Hud, formatTime } from './game/hud.js';
 import { Screens } from './game/screens.js';
+import { handleSetting } from './game/settings.js';
 import { Save } from './game/save.js';
 import { LEVELS, getLevel, levelIndex } from './game/levels.js';
-import { t, tSource, setLocale, resolveLocale, onLocaleChange, LOCALES, localeName } from './core/i18n.js';
+import { t, tSource, setLocale, resolveLocale, onLocaleChange } from './core/i18n.js';
 
 const STATE = {
   BOOT: 'boot',
@@ -37,54 +40,6 @@ const STATE = {
 };
 
 const INTRO_SECONDS = 1.5;
-const LIVES = 3;
-
-/** Per-run counters for the level currently loaded. */
-class Session {
-  constructor() {
-    this.resetRun();
-  }
-
-  resetRun() {
-    this.score = 0;
-    this.lives = LIVES;
-    this.totalCoins = 0;
-    this.totalDeaths = 0;
-    this.startLevelStats();
-  }
-
-  /** Resets the per-attempt counters (everything that is not carried across levels). */
-  startLevelStats() {
-    this.coins = 0;
-    this.hearts = PLAYER.maxHearts;
-    this.time = 0;
-    this.deaths = 0;
-    this.checkpointIndex = -1;
-  }
-
-  addScore(n) { this.score += n; }
-
-  /** @returns {number} hearts remaining */
-  loseHeart() {
-    this.hearts = Math.max(0, this.hearts - 1);
-    return this.hearts;
-  }
-
-  onDeath() {
-    this.deaths++;
-    this.totalDeaths++;
-    this.lives--;
-  }
-
-  respawn() {
-    this.hearts = PLAYER.maxHearts;
-  }
-
-  setCheckpoint(index) {
-    this.checkpointIndex = Math.max(this.checkpointIndex, index);
-  }
-}
-
 class Game {
   constructor() {
     this.canvas = document.getElementById('scene');
@@ -114,7 +69,7 @@ class Game {
       powerPreference: 'high-performance',
       stencil: false,
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor(PALETTE.paper, 1);
@@ -128,6 +83,8 @@ class Game {
 
   _initSystems() {
     this.input = new Input(window);
+    this.input.bindings = bindingsFor(this.save.settings.keys);
+    this.menuTrail = [];
     this.audio = new AudioEngine();
     this.assets = new AssetLibrary();
     this.particles = new Particles(this.scene);
@@ -164,6 +121,7 @@ class Game {
     });
     // audio can only start after a gesture
     const unlock = () => {
+      if (this.audio.paused) return;
       this.audio.resume();
       if (this.audio.playing) this.audio.startMusic(this.audio.themeName);
     };
@@ -174,8 +132,10 @@ class Game {
   _resize() {
     const w = window.innerWidth;
     const h = Math.max(1, window.innerHeight);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(3000000 / (w * h))));
     this.renderer.setSize(w, h, false);
     this.camera.resize(w / h);
+    this.dirty = true;
   }
 
   // ---- boot ----------------------------------------------------------------
@@ -205,7 +165,7 @@ class Game {
   }
 
   /** Pushes the persisted settings into the systems that read them. */
-  _applySettings() {
+  applySettings() {
     const s = this.save.settings;
     this.audio.setMusicVolume(s.music);
     this.audio.setSfxVolume(s.sfx);
@@ -216,14 +176,16 @@ class Game {
 
   async boot() {
     this.audio.init();
-    this._applySettings();
+    this.applySettings();
 
     // the language has to be settled before anything renders text
     setLocale(this.save.settings.locale);
     this._applyStaticText();
+    this.input.labelTouch();
     onLocaleChange(() => {
       this._applyStaticText();
       this.hud.refreshLabels();
+      this.input.labelTouch();
       this._refreshScreen();
     });
 
@@ -242,6 +204,7 @@ class Game {
 
     // build the first level so the title screen has the real world behind it
     this.loadLevel(LEVEL_ORDER[0]);
+    this.preview = true;
     this.camera.snapTo(this.player.centerX, this.player.centerY, this.level);
 
     this.bootEl.classList.add('is-hidden');
@@ -281,24 +244,32 @@ class Game {
   }
 
   startLevel(id, { freshRun = false } = {}) {
-    if (freshRun) this.session.resetRun();
-    else if (!this.session.lives) this.session.lives = LIVES;
-    this.session.startLevelStats();
+    this.menuTrail = [];
+    if (freshRun || !this.session.lives) this.session.resetRun();
+    else this.session.startLevelStats();
 
-    this.loadLevel(id);
+    this.audio.setPaused(false);
+    if (!this.preview || id !== this.level.id) this.loadLevel(id);
+    this.preview = false;
+    this.ctx.time = 0;
+    this.camera.snapTo(this.player.centerX, this.player.centerY, this.level);
+    this.dirty = true;
     this.hud.show();
     this.hud.setLevel(this.level.numeral, tSource(this.level.name));
     this.hud.setCoins(0, this.level.coins.length);
+    this.hud.controls(this.input, this.level.def.grapple);
     this.hud.setScore(this.session.score);
     this.hud.setLives(this.session.lives);
     this.hud.setHearts(this.session.hearts, PLAYER.maxHearts);
     this.hud.setTimer(0);
 
+    this.input.showTouch(false);
+    this.canvas.classList.toggle('aim', !!this.level.def.grapple);
     this.state = STATE.INTRO;
     this.introTimer = INTRO_SECONDS;
     this.input.flush();
     this._showIntro();
-    this.audio.startMusic(this.level.theme ?? 'level1');
+    this.audio.startMusic(this.level.def.theme);
   }
 
   _showIntro() {
@@ -312,23 +283,29 @@ class Game {
   }
 
   beginPlay() {
+    this.input.showTouch(true, this.level.def.grapple);
+    this.lastTime = performance.now();
     this.state = STATE.PLAYING;
     this.screens.hide();
     this.input.flush();
     this.hud.scheduleHintFade();
-    this.audio.startMusic(this.level.theme ?? 'level1');
   }
 
   restartLevel() {
-    this.startLevel(this.currentLevelId);
+    this.startLevel(this.currentLevelId, { freshRun: true });
   }
 
   // ---- state transitions ---------------------------------------------------
 
   showTitle() {
+    this.menuTrail = [];
+    this.input.showTouch(false);
+    this.audio.setPaused(false);
     this.state = STATE.MENU;
     this.screens.show('title', {
-      hasSave: this.save.data.unlocked.length > 1 || Object.keys(this.save.data.cleared).length > 0,
+      temporary: !this.save.storage,
+      hasSave: this.save.data.unlocked.length > 1,
+      completed: LEVEL_ORDER.every((id) => this.save.isCleared(id)),
       totalScore: this.save.totalScore(),
     });
     this.hud.hide();
@@ -357,6 +334,7 @@ class Game {
     this.state = STATE.MENU;
     const s = this.save.settings;
     this.screens.show('settings', {
+      showClear: !this.menuTrail.includes('pause'),
       music: s.music, sfx: s.sfx, muted: s.muted, reducedMotion: s.reducedMotion,
       localeSetting: s.locale ?? 'auto', localeResolved: this._resolvedLocale(),
     });
@@ -373,11 +351,13 @@ class Game {
 
   showHowTo() {
     this.state = STATE.MENU;
-    this.screens.show('howto', {});
+    this.screens.show('howto', { bindings: this.input.bindings });
   }
 
   pause() {
     if (this.state !== STATE.PLAYING) return;
+    this.input.showTouch(false);
+    this.audio.setPaused(true);
     this.state = STATE.PAUSED;
     this.input.flush();
     this._showPause();
@@ -395,6 +375,9 @@ class Game {
   }
 
   resume() {
+    this.audio.setPaused(false);
+    this.lastTime = performance.now();
+    this.input.showTouch(true, this.level.def.grapple);
     this.state = STATE.PLAYING;
     this.screens.hide();
     this.input.flush();
@@ -402,15 +385,14 @@ class Game {
 
   /** The next playable level: the first unlocked one that is not yet cleared. */
   nextUncleared() {
-    for (const id of LEVEL_ORDER) {
-      if (this.save.isUnlocked(id) && !this.save.isCleared(id)) return id;
-    }
-    return LEVEL_ORDER[LEVEL_ORDER.length - 1];
+    return this.save.nextLevel();
   }
 
   onGoalReached() {
     if (this.state !== STATE.PLAYING) return;
+    this.input.showTouch(false);
     this.state = STATE.CLEAR;
+    this.input.flush();
     const session = this.session;
     const level = this.level;
 
@@ -452,7 +434,9 @@ class Game {
   }
 
   showGameOver() {
+    this.input.showTouch(false);
     this.state = STATE.GAMEOVER;
+    this.input.flush();
     this.audio.stopMusic();
     this.audio.play('death', { volume: 0.8 });
     this._showGameOver();
@@ -499,18 +483,37 @@ class Game {
     this.screens.show('victory', {
       rows: LEVELS.map((l) => {
         const b = this.save.best(l.id);
-        return [`${l.numeral}. ${tSource(l.name)}`, b ? b.score.toLocaleString('en-US') : '—'];
+        return [`${l.numeral}. ${tSource(l.name)}`, b ? b.score.toLocaleString(document.documentElement.lang) : '—'];
       }),
       total: this.save.totalScore(),
       coins: totalCoins,
       coinTotal,
-      deaths: this.session.totalDeaths,
+      deaths: best.reduce((n, b) => n + (b.deaths ?? 0), 0),
     });
   }
 
   // ---- actions from menus --------------------------------------------------
 
+  _back() {
+    this.input.flush();
+    this.input.capture = null;
+    const parent = this.menuTrail.pop();
+    if (parent === 'pause') {
+      this.state = STATE.PAUSED;
+      this._showPause();
+    } else if (parent === 'levels') this.showLevels();
+    else if (parent === 'settings') this.showSettings();
+    else if (parent === 'levelclear') { this.state = STATE.CLEAR; this._showClear(); }
+    else if (parent === 'gameover') { this.state = STATE.GAMEOVER; this._showGameOver(); }
+    else if (parent === 'victory') this.showVictory();
+    else this.showTitle();
+  }
+
   onAction(action, data = {}) {
+    this.input.flush();
+    if (['settings', 'levels', 'credits', 'howto', 'keys', 'clearProgress'].includes(action)) {
+      this.menuTrail.push(this.screens.name);
+    }
     switch (action) {
       case 'play':
         this.audio.play('uiSelect', { volume: 0.5 });
@@ -537,13 +540,8 @@ class Game {
         break;
       case 'resume': this.resume(); break;
       case 'restart':
-        this.audio.play('uiSelect', { volume: 0.5 });
-        this.session.lives = LIVES;
-        this.restartLevel();
-        break;
       case 'replay':
         this.audio.play('uiSelect', { volume: 0.5 });
-        this.session.lives = LIVES;
         this.restartLevel();
         break;
       case 'next': {
@@ -563,51 +561,9 @@ class Game {
         break;
       case 'back':
         this.audio.play('uiMove', { volume: 0.5 });
-        if (this.state === STATE.PAUSED) this.resume();
-        else this.showTitle();
+        this._back();
         break;
-      case 'toggleMute': {
-        const muted = !this.save.settings.muted;
-        this.save.updateSettings({ muted });
-        this.audio.setMuted(muted);
-        this.showSettings();
-        break;
-      }
-      case 'toggleMotion': {
-        const reducedMotion = !this.save.settings.reducedMotion;
-        this.save.updateSettings({ reducedMotion });
-        this._applySettings();
-        this.hud.toast(reducedMotion ? t('toast.motionReduced') : t('toast.motionFull'));
-        this.showSettings();
-        break;
-      }
-      case 'cycleLanguage': {
-        const order = LOCALES.map((l) => l.code);
-        const at = order.indexOf(this.save.settings.locale ?? 'auto');
-        const next = order[(at + 1) % order.length];
-        this.save.updateSettings({ locale: next });
-        setLocale(next);
-        const label = LOCALES.find((l) => l.code === next)?.label ?? 'Auto';
-        this.hud.toast(t('toast.language', { name: label === 'Auto' ? localeName(this._resolvedLocale()) : label }));
-        this.showSettings();
-        break;
-      }
-      case 'clearProgress':
-        this.save.clearProgress();
-        this.hud.toast(t('toast.progressCleared'));
-        this.showSettings();
-        break;
-      case 'setting': {
-        const partial = { [data.key]: data.value };
-        this.save.updateSettings(partial);
-        if (data.key === 'music') this.audio.setMusicVolume(data.value);
-        if (data.key === 'sfx') this.audio.setSfxVolume(data.value);
-        // update the readout next to the slider without rebuilding the screen
-        const out = this.screens.root.querySelector(`input[data-setting="${data.key}"]`)?.nextElementSibling;
-        if (out) out.textContent = `${Math.round(data.value * 100)}%`;
-        break;
-      }
-      default: break;
+      default: handleSetting(this, action, data);
     }
   }
 
@@ -618,7 +574,7 @@ class Game {
       case STATE.PLAYING: this.pause(); break;
       case STATE.INTRO: this.beginPlay(); break;
       case STATE.MENU:
-        if (this.screens.name !== 'title') this.showTitle();
+        if (this.screens.name !== 'title') this._back();
         break;
       default: break;
     }
@@ -628,19 +584,23 @@ class Game {
 
   loop(now) {
     this.raf = requestAnimationFrame((t) => this.loop(t));
-    const frame = Math.min((now - this.lastTime) / 1000, SIM.maxFrameTime);
+    const frame = Math.max(0, Math.min((now - this.lastTime) / 1000, SIM.maxFrameTime));
     this.lastTime = now;
-    this.ctx.time += frame;
 
     // Gamepads have no events: their state only exists when it is polled, so
     // refresh it before anything reads input this frame.
     this.input.poll();
+    const previous = this.state;
     this._handleMenuInput();
+    if (previous !== STATE.PLAYING && this.state === STATE.PLAYING) return;
+    if (this.state !== STATE.PLAYING && this.state !== STATE.INTRO && !this.dirty) return;
+    this.dirty = false;
 
     if (this.state === STATE.PLAYING) {
       this.accumulator += frame;
       let steps = 0;
       while (this.accumulator >= SIM.fixedStep && steps < SIM.maxStepsPerFrame) {
+        this.ctx.time += SIM.fixedStep;
         this.session.time += SIM.fixedStep;
         this.level.update(SIM.fixedStep, this.ctx);
         this._checkDeath();
@@ -648,7 +608,6 @@ class Game {
         steps++;
         if (this.state !== STATE.PLAYING) break; // a transition happened mid-frame
       }
-      if (steps >= SIM.maxStepsPerFrame) this.accumulator = 0;
     } else if (this.state === STATE.INTRO) {
       this.introTimer -= frame;
       if (this.introTimer <= 0) this.beginPlay();
@@ -680,12 +639,16 @@ class Game {
       return;
     }
 
-    if (input.takePress('pause') || input.takePress('menuBack')) {
+    const back = input.takePress('menuBack');
+    if (input.takePress('pause') || back) {
+      input.flush();
       this.handleBack();
       return;
     }
 
     if (this.screens.isActive) {
+      if (input.takePress('decrease')) this.screens.adjust(-5);
+      if (input.takePress('increase')) this.screens.adjust(5);
       if (input.takePress('menuUp')) this.screens.moveFocus(-1);
       if (input.takePress('menuDown')) this.screens.moveFocus(1);
       if (input.takePress('menuConfirm')) this.screens.activate();
@@ -707,6 +670,7 @@ class Game {
 
   _updateHud() {
     if (this.state === STATE.BOOT || this.state === STATE.MENU || this.state === STATE.VICTORY) return;
+    this.hud.controls(this.input, this.level.def.grapple);
     this.hud.setScore(this.session.score);
     this.hud.setCoins(this.session.coins, this.level.coins.length);
     this.hud.setHearts(this.session.hearts, PLAYER.maxHearts);
@@ -717,12 +681,21 @@ class Game {
 
 // ---------------------------------------------------------------------------
 
-const game = new Game();
-game.boot().catch((err) => {
-  console.error(err);
-  const status = document.getElementById('boot-status');
-  if (status) status.textContent = t('boot.failed', { msg: err.message });
-});
+async function start() {
+  setLocale('auto');
+  const canvas = document.getElementById('scene');
+  if (!canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance', stencil: false })) {
+    document.getElementById('boot-status').textContent = t('boot.webgl');
+    return;
+  }
+  const game = new Game();
+  if (['localhost', '127.0.0.1'].includes(location.hostname) && location.search === '?debug') {
+    window.__composition = game;
+  }
+  await game.boot();
+}
 
-// exposed for debugging from the console
-window.__composition = game;
+start().catch((err) => {
+  console.error(err);
+  document.getElementById('boot-status').textContent = t('boot.failed', { msg: err.message });
+});

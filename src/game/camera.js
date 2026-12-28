@@ -27,7 +27,7 @@ export class GameCamera {
 
   resize(aspect) {
     this.aspect = aspect;
-    const halfH = this.viewHeight / 2;
+    const halfH = Math.max(this.viewHeight / 2, 6 / aspect);
     const halfW = halfH * aspect;
     this.halfW = halfW;
     this.halfH = halfH;

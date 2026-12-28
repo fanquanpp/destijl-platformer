@@ -17,8 +17,8 @@ export const PALETTE = {
 /** Simulation runs on a fixed step; rendering interpolates nothing (it's cheap). */
 export const SIM = {
   fixedStep: 1 / 120,
-  maxStepsPerFrame: 6,
-  maxFrameTime: 1 / 15, // clamp so a tab-switch can't fast-forward the world
+  maxStepsPerFrame: 30,
+  maxFrameTime: 0.25, // clamp so a tab-switch can't fast-forward the world
 };
 
 /** Geometry thickness constants for the De Stijl look. */
@@ -33,6 +33,8 @@ export const STYLE = {
 
 export const PLAYER = {
   width: 0.78,
+  hazardInset: 0.09,
+  hazardHeight: 0.26,
   height: 0.98,
 
   runSpeed: 9.6,
@@ -78,7 +80,7 @@ export const PLAYER = {
 
   // --- jump-arc shaping -----------------------------------------------------
   // The shape of the arc, not just its height, is what makes a jump feel good.
-  // Borrowed in spirit from the movement model in speed-rouge (see
+  // Movement design (see
   // REFERENCE-REPOS.md): float at the top, fall fast, never lose momentum you
   // earned from a dash, a spring or the rope.
   /** gravity multiplier while rising with the button held */
@@ -197,7 +199,7 @@ export const GRAPPLE = {
 
 /**
  * Rhythm platforms. A slab that is solid on the beat, blinks a warning, then
- * vanishes — and comes back. Lifted from the timed-bridge idea in speed-rouge
+ * vanishes — and comes back. Based on timed bridges
  * (see REFERENCE-REPOS.md), with two changes: the cycle is measured in *musical
  * beats* of the generated score rather than in seconds, so the whole level
  * breathes with the music; and the warning is shown as a shrinking row of bars,

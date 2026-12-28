@@ -397,8 +397,7 @@ export class Goal {
 /**
  * The cycle is measured in *musical beats* of the generated score, not in
  * seconds, so every rhythm platform in a level steps to the same clock the
- * music does (see REFERENCE-REPOS.md — the idea comes from speed-rouge's
- * timed bridge, the beat sync is new).
+ * music does (see REFERENCE-REPOS.md).
  *
  * The warning is deliberately redundant: the slab turns yellow *and* a row of
  * bars disappears one at a time *and* it starts shaking. Colour alone would be
@@ -524,7 +523,7 @@ export class RhythmPlatform {
 // Tone bar — a surface pad that plays a note when you land on it
 // ---------------------------------------------------------------------------
 /**
- * Lifted from speed-rouge's piano tiles. The pitch is taken from the chord the
+ * The pitch is taken from the chord the
  * score is currently playing, so a row of these plays an arpeggio that is always
  * in key, and the same bar plays a different note as the harmony moves.
  *

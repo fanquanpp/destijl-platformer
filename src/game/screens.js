@@ -1,11 +1,12 @@
+import { CREDITS } from '../core/credits.js';
 /**
  * Menus and overlay screens. One screen is visible at a time and is described by
  * a plain data object, so main.js never touches markup.
  *
  * Navigation: mouse/touch clicks, or the keyboard — up/down to move the
- * highlight, enter/space to activate, escape to go back. The highlight is a
- * CSS class rather than DOM focus, so the arrow keys do not scroll anything.
+ * highlight, enter/space to activate, escape to go back. DOM focus and the visible highlight move together.
  */
+import { CUSTOM_ACTIONS } from '../core/bindings.js';
 import { t, LOCALES, localeName } from '../core/i18n.js';
 
 const TITLE_PAINTING = 'assets/textures/mondrian-composition-no-iv.jpg';
@@ -51,6 +52,14 @@ export class Screens {
     this.focusIndex = 0;
     this.buttons = [];
 
+    this.root.addEventListener('focusin', (event) => {
+      const i = this.buttons.indexOf(event.target);
+      if (i >= 0 && this.focusIndex !== i) {
+        this.focusIndex = i;
+        this._applyFocus();
+      }
+    });
+
     this.root.addEventListener('click', (e) => {
       const el = e.target.closest('[data-action]');
       if (!el) return;
@@ -78,13 +87,17 @@ export class Screens {
   show(name, data = {}) {
     const html = this._build(name, data);
     if (html === null) { this.hide(); return; }
+    const previous = this.name === name ? this.buttons[this.focusIndex]?.dataset : null;
     this.name = name;
     this.data = data;
     this.root.innerHTML = html;
     this.root.classList.add('is-active');
-    this.buttons = [...this.root.querySelectorAll('.btn, .card')].filter((b) => !b.disabled && !b.classList.contains('is-locked'));
+    this.buttons = [...this.root.querySelectorAll('.btn, .card, input[type=range]')].filter((b) => !b.disabled && !b.classList.contains('is-locked'));
     this.focusIndex = Math.max(0, this.buttons.findIndex((b) => b.dataset.primary === 'true'));
-    if (this.focusIndex < 0) this.focusIndex = 0;
+    if (previous?.action) {
+      const index = this.buttons.findIndex((b) => b.dataset.action === previous.action && b.dataset.payload === previous.payload);
+      if (index >= 0) this.focusIndex = index;
+    }
     this._applyFocus();
   }
 
@@ -98,10 +111,20 @@ export class Screens {
 
   activate() {
     const el = this.buttons[this.focusIndex];
-    if (el) el.click();
+    if (el?.type === 'range') this.moveFocus(1);
+    else el?.click();
+  }
+
+  adjust(delta) {
+    const el = this.buttons[this.focusIndex];
+    if (el?.type !== 'range') return;
+    el.valueAsNumber += delta;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
   _applyFocus() {
+    this.buttons[this.focusIndex]?.focus({ preventScroll: true });
+    this.buttons[this.focusIndex]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     this.buttons.forEach((b, i) => b.classList.toggle('is-focus', i === this.focusIndex));
   }
 
@@ -111,9 +134,14 @@ export class Screens {
     switch (name) {
       case 'title': return this._title(data);
       case 'levels': return this._levels(data);
-      case 'howto': return this._howto();
+      case 'howto': return this._howto(data);
       case 'credits': return this._credits(data);
       case 'settings': return this._settings(data);
+      case 'confirmClear': return panel({
+        body: '<h2 class="panel-title">' + t('clear.confirm') + '</h2><p class="panel-lede">' + t('settings.clearNote') + '</p>',
+        foot: btn('back', t('clear.cancel'), { primary: true }) + btn('erase', t('settings.clear')),
+      });
+      case 'keys': return this._keys(data);
       case 'intro': return this._intro(data);
       case 'pause': return this._pause(data);
       case 'levelclear': return this._levelClear(data);
@@ -123,7 +151,7 @@ export class Screens {
     }
   }
 
-  _title({ hasSave, totalScore }) {
+  _title({ hasSave, totalScore, completed, temporary }) {
     return panel({
       wide: true,
       body: `
@@ -132,14 +160,15 @@ export class Screens {
             <p class="eyebrow">${t('title.eyebrow')}</p>
             <h1>Compo<em>sition</em></h1>
             <p class="panel-lede">${t('title.lede')}</p>
+            ${temporary ? '<p role="status">' + t('storage.off') + '</p>' : ''}
             <div class="title-meta">
               <span class="chip red">${t('title.chip.levels')}</span>
               <span class="chip blue">${t('title.chip.moves')}</span>
               <span class="chip yellow">${t('title.chip.input')}</span>
-              ${hasSave ? `<span class="chip">${t('title.chip.best', { n: totalScore.toLocaleString('en-US') })}</span>` : ''}
+              ${hasSave ? `<span class="chip">${t('title.chip.best', { n: totalScore.toLocaleString(document.documentElement.lang) })}</span>` : ''}
             </div>
             <div class="menu">
-              ${btn('play', hasSave ? t('title.continue') : t('title.play'), { variant: 'btn-primary', key: 'Enter', primary: true })}
+              ${btn('play', completed ? t('title.again') : hasSave ? t('title.continue') : t('title.play'), { variant: 'btn-primary', key: 'Enter', primary: true })}
               ${btn('levels', t('title.levels'), { key: '' })}
               ${btn('howto', t('title.howto'))}
               ${btn('settings', t('title.settings'))}
@@ -163,9 +192,9 @@ export class Screens {
       return `<button class="card${locked ? ' is-locked' : ''}" data-action="${locked ? 'locked' : 'select'}" data-index="${l.id}" ${locked ? 'disabled' : ''}>
         <div class="card-thumb" style="background:${band}"></div>
         <div class="card-body">
-          <p class="card-num">Level ${l.numeral}</p>
+          <p class="card-num">${t('hud.level')} ${l.numeral}</p>
           <p class="card-name">${escapeHtml(l.name)}</p>
-          <div class="card-stat"><span>${t('levels.stat.score')}</span><span>${l.best ? l.best.score.toLocaleString('en-US') : '—'}</span></div>
+          <div class="card-stat"><span>${t('levels.stat.score')}</span><span>${l.best ? l.best.score.toLocaleString(document.documentElement.lang) : '—'}</span></div>
           <div class="card-stat"><span>${t('levels.stat.time')}</span><span>${l.bestTime ?? '—'}</span></div>
           <div class="card-stat"><span>${t('levels.stat.coins')}</span><span>${l.best ? `${l.best.coins}/${l.coinTotal}` : `0/${l.coinTotal}`}</span></div>
           <div class="card-stat"><span>${t('levels.stat.target')}</span><span>${l.targetTime}s</span></div>
@@ -187,14 +216,25 @@ export class Screens {
     });
   }
 
-  _howto() {
+  _keys({ bindings }) {
+    const rows = CUSTOM_ACTIONS.map((action) =>
+      btn('bind', t('key.' + action), { payload: action, key: bindings[action][0].replace(/^Key|^Digit/, '') }));
+    return panel({
+      body: '<h2 class="panel-title">' + t('keys.title') + '</h2><p role="status" class="panel-lede">' +
+        t('keys.prompt') + '</p><div class="menu">' + rows.join('') + '</div>',
+      foot: btn('resetKeys', t('keys.reset')) + btn('back', t('settings.back')),
+    });
+  }
+
+  _howto({ bindings }) {
+    const key = (name) => bindings[name][0].replace(/^Key|^Digit/, '');
     const rows = [
-      [['A', 'D'], t('howto.move')],
-      [['Space'], t('howto.jump')],
-      [['Space'], t('howto.doubleJump')],
-      [['Shift'], t('howto.dash')],
-      [['Space'], t('howto.wall')],
-      [['F', 'Q'], t('howto.grapple')],
+      [[key('left'), key('right')], t('howto.move')],
+      [[key('jump')], t('howto.jump')],
+      [[key('jump')], t('howto.doubleJump')],
+      [[key('dash')], t('howto.dash')],
+      [[key('jump')], t('howto.wall')],
+      [[key('grapple')], t('howto.grapple')],
       [['Esc'], t('howto.meta')],
     ];
     return panel({
@@ -207,34 +247,26 @@ export class Screens {
             <div class="desc">${escapeHtml(desc)}</div>`).join('')}
         </div>
         <div class="rule"></div>
+        <p class="panel-lede">${t('howto.touch')}</p>
+        <p class="panel-lede">${t('howto.pad')}</p>
         <p class="panel-lede">${t('howto.rules')}</p>`,
       foot: `${btn('back', t('credits.back'))}`,
     });
   }
 
   _credits({ missing = [] } = {}) {
-    const assets = [
-      ['three.js', t('credits.what.three'), 'MIT'],
-      ['Archivo Black', t('credits.what.archivo'), 'SIL OFL 1.1'],
-      ['Jost*', t('credits.what.jost'), 'SIL OFL 1.1'],
-      ['Space Mono', t('credits.what.mono'), 'SIL OFL 1.1'],
-      ['Noto Sans SC', t('credits.what.noto'), 'SIL OFL 1.1'],
-      ['Piet Mondrian', t('credits.what.mondrian'), t('credits.pd')],
-      ['OpenGameArt', t('credits.what.deva'), 'CC0 1.0'],
-      ['OpenGameArt', t('credits.what.otherAudio'), 'CC0 1.0'],
-    ];
     return panel({
       band: COMPOSITIONS[2],
       body: `
-        <p class="eyebrow">${t('credits.eyebrow')}</p>
+        <p class="eyebrow">${t('credits.eyebrow')} · v${document.querySelector('meta[name=version]').content}</p>
         <h2 class="panel-title">${t('credits.title')}</h2>
         <p class="panel-lede">${t('credits.lede')}</p>
         <div class="mt">
-          ${assets.map(([who, what, lic]) => `
+          ${CREDITS.map(([who, key, license]) => `
             <div class="credit-line">
               <span class="who">${escapeHtml(who)}</span>
-              <span class="what">${escapeHtml(what)}</span>
-              <span class="lic">${escapeHtml(lic)}</span>
+              <span class="what">${escapeHtml(t('credits.what.' + key))}</span>
+              <span class="lic">${escapeHtml(license === 'PD' ? t('credits.pd') : license)}</span>
             </div>`).join('')}
         </div>
         ${missing.length ? `<div class="rule thin"></div>
@@ -265,7 +297,7 @@ export class Screens {
         <div class="setting">
           <label>${t('settings.muted')}</label>
           <span class="eyebrow">${muted ? t('settings.muted.on') : t('settings.muted.off')}</span>
-          <output>${muted ? 'on' : 'off'}</output>
+          <output>${t(muted ? 'settings.on' : 'settings.off')}</output>
         </div>
         <div class="setting">
           <label>${t('settings.motion')}</label>
@@ -277,15 +309,21 @@ export class Screens {
           <span class="eyebrow">${localeSetting === 'auto'
             ? t('settings.language.auto', { name: localeName(localeResolved) })
             : localeName(localeResolved)}</span>
-          <output>${langLabel}</output>
+          <output>${localeSetting === 'auto' ? t('settings.auto') : langLabel}</output>
         </div>
+        <div class="menu">
+          ${btn('keys', t('keys.title'))}
+          ${btn('export', t('save.export'))}
+          ${btn('import', t('save.import'))}
+        </div>
+        <p class="panel-lede" role="status" data-save-status></p>
         ${showClear ? `<div class="rule"></div>
-        <p class="panel-lede">${t('settings.clearNote')}</p>` : ''}`,
+        <p class="panel-lede">${t('settings.clearNote')}</p>
+        ${btn('clearProgress', t('settings.clear'))}` : ''}`,
       foot: `${btn('toggleMute', muted ? t('settings.unmute') : t('settings.mute'))}
         ${btn('toggleMotion', reducedMotion ? t('settings.fullMotion') : t('settings.reduceMotion'))}
-        ${btn('cycleLanguage', `${t('settings.language')}: ${langLabel}`)}
-        ${btn('back', t('settings.back'))}
-        ${showClear ? btn('clearProgress', t('settings.clear')) : ''}`,
+        ${btn('cycleLanguage', `${t('settings.language')}: ${localeSetting === 'auto' ? t('settings.auto') : langLabel}`)}
+        ${btn('back', t('settings.back'))}`,
     });
   }
 
@@ -312,7 +350,7 @@ export class Screens {
         <h2 class="panel-title">${t('pause.title', { n: escapeHtml(numeral), name: escapeHtml(name) })}</h2>
         <div class="kv mt">
           <div>${t('pause.time')}</div><div>${time}</div>
-          <div>${t('pause.score')}</div><div>${score.toLocaleString('en-US')}</div>
+          <div>${t('pause.score')}</div><div>${score.toLocaleString(document.documentElement.lang)}</div>
           <div>${t('pause.coins')}</div><div>${coins}/${coinTotal}</div>
         </div>`,
       foot: `${btn('resume', t('pause.resume'), { variant: 'btn-primary', primary: true })}
@@ -334,7 +372,7 @@ export class Screens {
         <h2 class="panel-title">${t('clear.title', { name: escapeHtml(name) })}</h2>
         <div class="kv mt">
           ${rows.map(([k, v]) => `<div>${escapeHtml(k)}</div><div>${escapeHtml(v)}</div>`).join('')}
-          <div class="kv-total">${t('clear.total')}</div><div class="kv-total">${total.toLocaleString('en-US')}</div>
+          <div class="kv-total">${t('clear.total')}</div><div class="kv-total">${total.toLocaleString(document.documentElement.lang)}</div>
         </div>`,
       foot: `${isLast ? btn('finish', t('clear.finish'), { variant: 'btn-primary', primary: true }) : btn('next', t('clear.next'), { variant: 'btn-primary', primary: true })}
         ${btn('replay', t('clear.replay'))}
@@ -350,7 +388,7 @@ export class Screens {
         <h2 class="panel-title">${t('gameover.title', { n: escapeHtml(numeral) })}</h2>
         <p class="panel-lede">${t('gameover.lede')}</p>
         <div class="kv mt">
-          <div>${t('pause.score')}</div><div>${score.toLocaleString('en-US')}</div>
+          <div>${t('pause.score')}</div><div>${score.toLocaleString(document.documentElement.lang)}</div>
           <div>${t('pause.coins')}</div><div>${coins}/${coinTotal}</div>
         </div>`,
       foot: `${btn('restart', t('gameover.retry'), { variant: 'btn-primary', primary: true })}
@@ -371,7 +409,7 @@ export class Screens {
             <p class="panel-lede">${t('victory.lede')}</p>
             <div class="kv mt">
               ${rows.map(([k, v]) => `<div>${escapeHtml(k)}</div><div>${escapeHtml(v)}</div>`).join('')}
-              <div class="kv-total">${t('victory.total')}</div><div class="kv-total">${total.toLocaleString('en-US')}</div>
+              <div class="kv-total">${t('victory.total')}</div><div class="kv-total">${total.toLocaleString(document.documentElement.lang)}</div>
             </div>
           </div>
           <div>

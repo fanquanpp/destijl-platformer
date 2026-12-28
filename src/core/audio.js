@@ -145,7 +145,8 @@ export class AudioEngine {
       console.warn('[audio] Web Audio unavailable — running silent');
       return null;
     }
-    this.ctx = new Ctor();
+    try { this.ctx = new Ctor(); }
+    catch { return null; }
     this.master = this.ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 1;
     this.master.connect(this.ctx.destination);
@@ -191,26 +192,32 @@ export class AudioEngine {
 
   get ready() { return !!(this.ctx && this.ctx.state === 'running'); }
 
-  /**
-   * Musical position, measured in 16th-note steps since the score started.
-   * Anything that wants to move *with* the music asks for this.
-   *
-   * The clock is anchored to the audio clock when it is running and to the wall
-   * clock otherwise, so rhythm mechanics keep stepping even when audio is
-   * unavailable or still waiting for a user gesture — they just stop being
-   * sample-accurate, which nobody can tell for a blinking platform.
-   */
+  setPaused(value) {
+    if (value === !!this.paused) return;
+    if (value) {
+      this.frozenClock = this.beatClock();
+      this.ctx?.suspend().catch(() => {});
+    } else {
+      this.ctx?.resume().catch(() => {});
+      // Re-anchor even if autoplay policy keeps the context suspended.
+      this._clockSource = null;
+    }
+    this.paused = value;
+  }
+
+  /** Preserve phase when the audio context starts, stops or resumes. */
   beatClock() {
+    if (this.paused) return this.frozenClock;
     const bpm = this.theme?.bpm ?? this._fallbackBpm;
     const stepDur = 60 / bpm / 4;
-    const running = this.ready;
-    const source = running ? 'audio' : 'wall';
-    const now = running ? this.ctx.currentTime : performance.now() / 1000;
-    if (this._musicOrigin === null || this._clockSource !== source) {
-      this._musicOrigin = now;
+    const source = this.ready ? 'audio' : 'wall';
+    const now = this.ready ? this.ctx.currentTime : performance.now() / 1000;
+    if (this._clockSource !== source || this._musicOrigin === null) {
+      this._musicOrigin = now - (this.lastStep ?? 0) * stepDur;
       this._clockSource = source;
     }
-    const step = (now - this._musicOrigin) / stepDur;
+    const step = Math.max(0, (now - this._musicOrigin) / stepDur);
+    this.lastStep = step;
     return { step, beat: step / 4, bpm, stepDur };
   }
 
@@ -364,16 +371,18 @@ export class AudioEngine {
 
   startMusic(themeName) {
     this.init();
-    if (!this.ctx) return;
     if (this.playing && this.themeName === themeName) return;
+    if (this.playing) this.stopMusic();
     this.theme = THEMES[themeName] ?? THEMES.level1;
     this.themeName = themeName;
-    if (this.playing) return; // keep the clock running, just swap harmony
+    this.lastStep = 0;
+    this._musicOrigin = null;
+    if (!this.ctx) return;
     this.playing = true;
     this._step = 0;
     this._nextStepTime = this.ctx.currentTime + 0.08;
-    // anchor the musical clock to the moment the score starts
-    this._musicOrigin = null;
+    this._clockSource = this.ready ? 'audio' : 'wall';
+    this._musicOrigin = this.ready ? this._nextStepTime : performance.now() / 1000;
     this._tick();
     this._timer = setInterval(() => this._tick(), AUDIO.schedulerInterval * 1000);
   }

@@ -3,9 +3,9 @@
  *
  * Progress is deliberately additive — a level is unlocked once the previous one
  * is cleared, and best score / best time are kept per level so the level select
- * has something to show. Corrupt or older saves are discarded rather than
- * migrated, because there is nothing here worth rescuing.
+ * has something to show. Salvage valid fields from v1 saves and leave newer formats untouched.
  */
+import { sanitizeKeys } from '../core/bindings.js';
 import { STORAGE_KEY, AUDIO, MEDALS, LEVEL_ORDER } from '../config.js';
 
 /** Respect the OS setting on first run; after that the player's choice wins. */
@@ -24,32 +24,67 @@ const DEFAULTS = () => ({
     reducedMotion: prefersReducedMotion(),
     // 'auto' follows the browser's language; 'en' / 'zh' pin it
     locale: 'auto',
+    keys: {},
   },
 });
 
+function localStore() {
+  try { return globalThis.localStorage ?? null; } catch { return null; }
+}
+
+const natural = (n) => Number.isSafeInteger(n) && n >= 0;
+
+// Recover valid fields separately. A damaged setting must not erase a run.
+function restore(parsed) {
+  const data = DEFAULTS();
+  const settings = parsed.settings ?? {};
+  for (const key of ['music', 'sfx']) {
+    if (Number.isFinite(settings[key])) data.settings[key] = Math.min(1, Math.max(0, settings[key]));
+  }
+  for (const key of ['muted', 'reducedMotion']) {
+    if (typeof settings[key] === 'boolean') data.settings[key] = settings[key];
+  }
+  if (['en', 'zh', 'auto'].includes(settings.locale)) data.settings.locale = settings.locale;
+  data.settings.keys = sanitizeKeys(settings.keys);
+  const unlocked = new Set(data.unlocked);
+  for (const [i, id] of LEVEL_ORDER.entries()) {
+    if (Array.isArray(parsed.unlocked) && parsed.unlocked.includes(id)) unlocked.add(id);
+    const best = parsed.best?.[id];
+    if (best && natural(best.score)) {
+      data.best[id] = {
+        score: best.score,
+        coins: natural(best.coins) ? best.coins : 0,
+        time: Number.isFinite(best.time) && best.time > 0 ? best.time : 0,
+        deaths: natural(best.deaths) ? best.deaths : null,
+      };
+    }
+    if (parsed.cleared?.[id] === true || data.best[id]) {
+      data.cleared[id] = true;
+      unlocked.add(id);
+      if (LEVEL_ORDER[i + 1]) unlocked.add(LEVEL_ORDER[i + 1]);
+    }
+  }
+  data.unlocked = [...unlocked];
+  return data;
+}
+
 export class Save {
-  constructor(storage = (typeof localStorage !== 'undefined' ? localStorage : null)) {
+  constructor(storage = localStore()) {
     this.storage = storage;
     this.data = DEFAULTS();
     this.load();
   }
 
   load() {
-    if (!this.storage) return;
     try {
-      const raw = this.storage.getItem(STORAGE_KEY);
+      const raw = this.storage?.getItem(STORAGE_KEY);
       if (!raw) return;
       const parsed = JSON.parse(raw);
-      if (!parsed || parsed.version !== 1) return;
-      const base = DEFAULTS();
-      this.data = {
-        ...base,
-        ...parsed,
-        settings: { ...base.settings, ...(parsed.settings ?? {}) },
-      };
+      if (parsed?.version === 1) this.data = restore(parsed);
+      else if (parsed?.version > 1) this.storage = null;
     } catch (err) {
-      console.warn('[save] discarding unreadable save:', err.message);
-      this.data = DEFAULTS();
+      if (!(err instanceof SyntaxError)) this.storage = null;
+      console.warn('[save] could not read progress', err.message);
     }
   }
 
@@ -58,11 +93,16 @@ export class Save {
     try {
       this.storage.setItem(STORAGE_KEY, JSON.stringify(this.data));
     } catch (err) {
+      this.storage = null;
       console.warn('[save] could not persist:', err.message);
     }
   }
 
   // ---- progress ------------------------------------------------------------
+
+  nextLevel() {
+    return LEVEL_ORDER.find((id) => this.isUnlocked(id) && !this.isCleared(id)) ?? LEVEL_ORDER[0];
+  }
 
   isUnlocked(id) { return this.data.unlocked.includes(id); }
 
@@ -73,12 +113,30 @@ export class Save {
   unlock(id) {
     if (!this.data.unlocked.includes(id)) {
       this.data.unlocked.push(id);
-      this.persist();
     }
   }
 
-  /** Records a clear and unlocks the next level. Returns true if it was better. */
-  recordClear(id, { score = 0, time = 0, coins = 0, deaths = 0 } = {}) {
+  exportProgress() {
+    const { version, unlocked, cleared, best } = this.data;
+    return JSON.stringify({ game: 'destijl-platformer', version, unlocked, cleared, best }, null, 2);
+  }
+
+  importProgress(raw) {
+    const parsed = JSON.parse(raw);
+    if (parsed?.game !== 'destijl-platformer' || parsed.version !== 1 ||
+        !Array.isArray(parsed.unlocked) || !parsed.best || !parsed.cleared) {
+      throw new Error('Unsupported save');
+    }
+    const progress = restore(parsed);
+    for (const id of progress.unlocked) this.unlock(id);
+    for (const id of LEVEL_ORDER) {
+      if (progress.cleared[id]) this.data.cleared[id] = true;
+      if (progress.best[id]) this._mergeBest(id, progress.best[id]);
+    }
+    this.persist();
+  }
+
+  _mergeBest(id, { score, time, coins, deaths }) {
     const prev = this.data.best[id];
     const improved = !prev || score > prev.score;
     // Best score, best time, best coin count and fewest deaths are tracked
@@ -89,13 +147,18 @@ export class Save {
       score: Math.max(score, prev?.score ?? 0),
       time: betterTime ? time : prev.time,
       coins: Math.max(coins, prev?.coins ?? 0),
-      deaths: prev ? Math.min(deaths, prev.deaths ?? deaths) : deaths,
+      deaths: deaths == null ? prev?.deaths ?? null : Math.min(deaths, prev?.deaths ?? deaths),
     };
     this.data.cleared[id] = true;
 
     const index = LEVEL_ORDER.indexOf(id);
     const next = LEVEL_ORDER[index + 1];
     if (next) this.unlock(next);
+    return improved;
+  }
+
+  recordClear(id, { score = 0, time = 0, coins = 0, deaths = 0 } = {}) {
+    const improved = this._mergeBest(id, { score, time, coins, deaths });
     this.persist();
     return improved;
   }

@@ -22,6 +22,33 @@ export const LOCALES = [
 ];
 
 const EN = {
+  'save.export': 'Export progress',
+  'save.import': 'Merge progress',
+  'save.ok': 'Progress merged. Your settings are unchanged.',
+  'save.error': 'Cannot read this save file.',
+  'settings.auto': 'Auto',
+  'settings.on': 'On',
+  'settings.off': 'Off',
+  'key.left': 'Left',
+  'key.right': 'Right',
+  'key.dash': 'Dash',
+  'key.grapple': 'Hook',
+  'key.jump': 'Jump',
+  'key.pause': 'Pause',
+  'key.mute': 'Mute',
+  'key.restart': 'Restart',
+  'keys.title': 'Keyboard controls',
+  'keys.prompt': 'Choose an action, then press A–Z or 0–9. P is reserved for pause. Esc cancels.',
+  'keys.wait': 'Press a key…',
+  'keys.reset': 'Restore defaults',
+  'keys.conflict': 'Key in use. Try another.',
+  'clear.cancel': 'Cancel',
+  'clear.confirm': 'Permanently clear progress?',
+  'title.again': 'Play from level I',
+  'storage.off': 'Progress is temporary in this browser session.',
+  'howto.touch': 'Touch · Hold the arrows to move. Tap Jump twice for a double jump. In III, hold Hook or drag it to aim. Release to detach.',
+  'howto.pad': 'Gamepad · Move with the left stick or D-pad, A/Y to jump, B/X to dash. Aim with the right stick and hold LB/RB in III. Start pauses. Use the D-pad, A and B in menus.',
+  'boot.webgl': 'WebGL 2 unavailable. Enable hardware acceleration or try another browser.',
   // ---- document ----------------------------------------------------------
   'doc.title': 'COMPOSITION — a De Stijl platformer',
   'doc.description': 'A platformer rendered as a De Stijl composition: primary colours, black grid lines, flat planes. Built with three.js.',
@@ -74,7 +101,7 @@ const EN = {
   'levels.badge.cleared': 'Cleared',
   'levels.badge.locked': 'Locked',
   'levels.badge.play': 'Play',
-  'levels.back': 'Back to title',
+  'levels.back': 'Back',
 
   // ---- how to play -------------------------------------------------------
   'howto.eyebrow': 'Controls',
@@ -84,7 +111,7 @@ const EN = {
   'howto.doubleJump': 'Press again in mid-air for the double jump.',
   'howto.dash': 'Dash — a short burst that crosses wide gaps.',
   'howto.wall': 'Jump into a wall to slide, then jump again to climb it.',
-  'howto.grapple': 'Fire the rope with F (or the right mouse button) toward the crosshair, then hold to reel in and swing. Release to keep your momentum. Level III only.',
+  'howto.grapple': 'Fire the rope with the hook key or right mouse button toward the crosshair, then hold to reel in and swing. Release to keep your momentum. Level III only.',
   'howto.meta': 'Pause. R to restart the level, M to mute.',
   'howto.rules': '<strong>Stomp</strong> blue walkers and yellow flyers from above. <strong>Do not</strong> land on black spikers — they hurt from every direction. Spikes cost a heart; lava is instant death. Checkpoints are the white flags: touch one and it turns red. The white slabs with a blue stripe blink on the beat — time them. The coloured pads set into the floor play a note when you land.',
 
@@ -130,7 +157,7 @@ const EN = {
   // ---- intro card --------------------------------------------------------
   'intro.level': 'Level {n}',
   'intro.coins': '{n} coins to find',
-  'intro.enter': 'Enter to start',
+  'intro.enter': 'Enter / A / Tap to start',
   'intro.start': 'Start',
 
   // ---- pause -------------------------------------------------------------
@@ -174,8 +201,8 @@ const EN = {
   'victory.eyebrow': 'All three levels cleared',
   'victory.title': 'The whole <span class="accent">composition</span>',
   'victory.lede': 'You have walked the grid end to end. Mondrian painted these rectangles for thirty years and never once used a diagonal; you spent an afternoon learning to respect them.',
-  'victory.total': 'Grand total',
-  'victory.stats': '{coins}/{total} coins · {deaths} deaths',
+  'victory.total': 'Sum of best scores',
+  'victory.stats': 'Best coins {coins}/{total} · Fewest deaths {deaths}',
   'victory.levels': 'Level select',
   'victory.title2': 'Back to title',
 
@@ -191,6 +218,33 @@ const EN = {
 };
 
 const ZH = {
+  'save.export': '导出进度',
+  'save.import': '合并进度',
+  'save.ok': '进度已合并，当前设置保持不变。',
+  'save.error': '无法读取该存档文件。',
+  'settings.auto': '自动',
+  'settings.on': '开',
+  'settings.off': '关',
+  'key.left': '左移',
+  'key.right': '右移',
+  'key.dash': '冲刺',
+  'key.grapple': '抓钩',
+  'key.jump': '跳跃',
+  'key.pause': '暂停',
+  'key.mute': '静音',
+  'key.restart': '重开',
+  'keys.title': '键盘按键',
+  'keys.prompt': '选择操作后按 A–Z 或 0–9。P 用于暂停，Esc 取消。',
+  'keys.wait': '请按键…',
+  'keys.reset': '恢复默认按键',
+  'keys.conflict': '按键已占用，请换一个。',
+  'clear.cancel': '取消',
+  'clear.confirm': '确认永久清除进度？',
+  'title.again': '从第一关开始',
+  'storage.off': '当前浏览器无法保存进度。',
+  'howto.touch': '触屏 · 按住方向键移动，连按跳跃两次可二段跳。第三关按住抓钩键或拖动瞄准，松手脱钩。',
+  'howto.pad': '手柄 · 左摇杆或方向键移动，A/Y 跳跃，B/X 冲刺。第三关用右摇杆瞄准，按住 LB/RB 发射抓钩。Start 暂停，方向键、A 和 B 操作菜单。',
+  'boot.webgl': '无法使用 WebGL 2，请开启硬件加速或更换浏览器。',
   'doc.title': 'COMPOSITION — 风格派平台跳跃游戏',
   'doc.description': '用 three.js 做的一款平台跳跃游戏，整个画面按风格派（De Stijl）规则构成：只有矩形与直线，只有红黄蓝三原色加黑白。',
 
@@ -238,7 +292,7 @@ const ZH = {
   'levels.badge.cleared': '已通关',
   'levels.badge.locked': '未解锁',
   'levels.badge.play': '开始',
-  'levels.back': '返回标题',
+  'levels.back': '返回',
 
   'howto.eyebrow': '操作',
   'howto.title': '怎么<span class="accent">玩</span>',
@@ -247,7 +301,7 @@ const ZH = {
   'howto.doubleJump': '空中再按一次，二段跳。',
   'howto.dash': '冲刺——短距离爆发，可以跨过很宽的沟。',
   'howto.wall': '跳向墙面会贴住滑行，再跳一次就能蹬墙往上爬。',
-  'howto.grapple': '按 F（或鼠标右键）朝准心射出抓钩，挂住后按住收绳摆荡，松手保留全部动量。仅第三关可用。',
+  'howto.grapple': '按抓钩键（或鼠标右键）朝准心射出抓钩，挂住后按住收绳摆荡，松手保留全部动量。仅第三关可用。',
   'howto.meta': '暂停。R 重开本关，M 静音。',
   'howto.rules': '从上方踩死蓝色方块与黄色飞行敌。<strong>不要</strong>踩黑色的带刺方块——它每一面都会伤到你。尖刺扣一颗心，岩浆直接死亡。白旗是存档点，碰一下会变红。带蓝色条纹的白色板会跟着节拍闪烁，要掐准时机。地面上那些彩色嵌块踩上去会响一个音。',
 
@@ -290,7 +344,7 @@ const ZH = {
 
   'intro.level': '第 {n} 关',
   'intro.coins': '{n} 枚金币',
-  'intro.enter': '按 Enter 开始',
+  'intro.enter': '按 Enter、手柄 A 或点按开始',
   'intro.start': '开始',
 
   'pause.eyebrow': '已暂停',
@@ -330,8 +384,8 @@ const ZH = {
   'victory.eyebrow': '三关全部通关',
   'victory.title': '整幅<span class="accent">构成</span>',
   'victory.lede': '你从网格的这一头走到了那一头。蒙德里安画了三十年这些矩形，一次都没有用过斜线；你用了一个下午学会尊重它们。',
-  'victory.total': '总计',
-  'victory.stats': '{coins}/{total} 枚金币 · 死亡 {deaths} 次',
+  'victory.total': '各关最高分之和',
+  'victory.stats': '最多金币 {coins}/{total} · 最少死亡 {deaths} 次',
   'victory.levels': '选择关卡',
   'victory.title2': '返回标题',
 
@@ -361,7 +415,7 @@ const SOURCE = {
     'the grid breaks into rhythm': '网格碎成节奏',
 
     // in-world hints
-    'MOVE WITH A / D — JUMP WITH SPACE': '用 A / D 移动 — 空格跳跃',
+    'RUN, THEN JUMP TWICE': '跑起来，再连跳两次',
     'HOLD JUMP TO GO HIGHER — TAP AGAIN IN MID-AIR': '按住跳跃可以跳更高 — 空中再按一次是二段跳',
     'THAT SLAB BLINKS ON THE BEAT — TIME IT, OR JUMP THE PIT': '那块板跟着节拍闪烁 — 掐准时机，或者直接跳过坑',
     'STOMP FROM ABOVE — SPIKES AND LAVA HURT': '从上方踩死敌人 — 尖刺和岩浆会伤到你',
@@ -373,7 +427,7 @@ const SOURCE = {
     'JUMP OFF A WALL TO CLIMB THE SHAFT': '蹬墙往上跳，爬出竖井',
     'THESE BLOCKS FALL AWAY — KEEP MOVING': '这些方块会塌 — 别停',
     'THAT SLAB BLINKS ON THE BEAT — IT WILL NOT WAIT': '那块板跟着节拍闪烁 — 它不会等你',
-    'SHIFT / X TO DASH THROUGH A GAP': 'Shift / X 冲刺，跨过缺口',
+    'DASH THROUGH THE GAP': '冲刺，跨过缺口',
     'DASH, THEN DOUBLE JUMP': '先冲刺，再二段跳',
     'BOOGIE WOOGIE — EVERYTHING AT ONCE': '布吉乌吉 — 所有机制一起来',
     'ALTERNATE WALL JUMPS TO CLIMB': '左右交替蹬墙，往上爬',

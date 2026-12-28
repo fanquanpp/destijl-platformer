@@ -72,6 +72,7 @@ async function main() {
 
   const manifest = JSON.parse(await readFile(MANIFEST, 'utf8'));
   const covered = new Set(manifest.characters);
+  if (covered.size !== manifest.count) throw new Error('Inconsistent font manifest');
   const { chars, files } = await collectUiCharacters();
 
   const missing = chars.filter((c) => !covered.has(c));

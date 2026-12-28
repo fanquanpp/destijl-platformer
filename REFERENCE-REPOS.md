@@ -6,11 +6,11 @@
 
 The [grapple](src/game/grapple.js) in level III takes its hold-to-reel and release-to-swing controls from iifor/doodleshooter. When the rope goes taut, it limits outward velocity while preserving tangential motion.
 
-## speed-rouge
+## 移动与节奏 · Movement and rhythm
 
 [角色移动](src/game/player.js)借鉴了跳跃顶点短暂停留、加速下落和保留动量的设计。[节奏平台和音符条](src/game/entities.js)则把定时桥与琴键踏板的想法融入了关卡节拍。
 
-[Player movement](src/game/player.js) draws on speed-rouge’s brief hang time at the apex, faster falls and momentum retention. [Rhythm platforms and tone bars](src/game/entities.js) adapt its timed bridges and piano tiles to the beat of each level.
+[Player movement](src/game/player.js) uses a brief hang time at the apex, faster falls and momentum retention. [Rhythm platforms and tone bars](src/game/entities.js) adapt timed bridges and piano tiles to the beat of each level.
 
 ---
 

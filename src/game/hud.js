@@ -11,19 +11,10 @@ import { t } from '../core/i18n.js';
 
 const pad = (n, width = 2) => String(n).padStart(width, '0');
 
-export function formatTime(seconds) {
+export function formatTime(seconds, precise = true) {
   const s = Math.max(0, Math.floor(seconds));
-  return `${Math.floor(s / 60)}:${pad(s % 60)}`;
+  return `${Math.floor(s / 60)}:${pad(s % 60)}${precise ? '.' + pad(Math.floor(seconds * 100) % 100) : ''}`;
 }
-
-/** [keys to show, i18n key for the label] */
-const HINT_ROWS = [
-  [['A', 'D'], 'hud.move'],
-  [['Space'], 'hud.jump'],
-  [['Shift'], 'hud.dash'],
-  [['Esc'], 'hud.pause'],
-  [['M'], 'hud.mute'],
-];
 
 export class Hud {
   constructor(root) {
@@ -84,10 +75,7 @@ export class Hud {
           <div class="hearts" data-hearts></div>
         </div>
       </div>
-      <div class="hud-hint" data-hint>
-        ${HINT_ROWS.map(([keys, key]) =>
-          `<span>${keys.map((k) => `<kbd>${k}</kbd>`).join('')} ${t(key)}</span>`).join('')}
-      </div>`;
+      <div class="hud-hint" data-hint></div>`;
 
     this.el = {
       level: this.root.querySelector('[data-level]'),
@@ -123,10 +111,31 @@ export class Hud {
     this.el.level.textContent = s.numeral;
     this.el.level.title = s.levelName ?? '';
     this.el.coins.textContent = `${s.coins}/${s.coinTotal}`;
-    this.el.score.textContent = s.score.toLocaleString('en-US');
+    this.el.score.textContent = s.score.toLocaleString(document.documentElement.lang);
     this.el.lives.textContent = String(Math.max(0, s.lives));
     this.setHearts(s.hearts, s.maxHearts);
     this.setTimer(s.time);
+  }
+
+  controls(input, grapple) {
+    const device = input.lastDevice;
+    const id = [device, grapple, document.documentElement.lang].join('/');
+    if (this.hintId === id && this.el.hint.childElementCount) return;
+    this.hintId = id;
+    const pad = device === 'gamepad';
+    const key = (action) => input.bindings[action][0].replace(/^Key|^Digit|^Arrow/, '').replace('ShiftLeft', 'Shift');
+    const rows = [
+      [pad ? 'D-pad' : key('left') + ' / ' + key('right'), 'hud.move'],
+      [pad ? 'A' : key('jump'), 'hud.jump'],
+      [pad ? 'B' : key('dash'), 'hud.dash'],
+      [pad ? 'Start' : key('pause'), 'hud.pause'],
+    ];
+    if (grapple) rows.push([pad ? 'LB/RB' : key('grapple'), 'key.grapple']);
+    if (!pad) rows.push([key('mute'), 'hud.mute']);
+    this.scheduleHintFade();
+    this.el.hint.hidden = device === 'touch';
+    this.el.hint.innerHTML = rows.map(([k, label]) =>
+      '<span><kbd>' + k + '</kbd> ' + t(label) + '</span>').join('');
   }
 
   show() { this.root.classList.remove('hidden'); }
@@ -140,17 +149,20 @@ export class Hud {
   }
 
   setCoins(collected, total) {
+    if (this._state.coins === collected && this._state.coinTotal === total) return;
     this._state.coins = collected;
     this._state.coinTotal = total;
     this.el.coins.textContent = `${collected}/${total}`;
   }
 
   setScore(score) {
+    if (this._state.score === score) return;
     this._state.score = score;
-    this.el.score.textContent = score.toLocaleString('en-US');
+    this.el.score.textContent = score.toLocaleString(document.documentElement.lang);
   }
 
   setLives(lives) {
+    if (this._state.lives === lives) return;
     this._state.lives = lives;
     this.el.lives.textContent = String(Math.max(0, lives));
   }
@@ -166,7 +178,7 @@ export class Hud {
 
   setTimer(seconds) {
     this._state.time = seconds;
-    const text = formatTime(seconds);
+    const text = formatTime(seconds, false);
     if (text === this._lastTime) return;
     this._lastTime = text;
     this.el.time.textContent = text;
@@ -187,6 +199,7 @@ export class Hud {
     for (const old of this.root.querySelectorAll('.hud-toast')) old.remove();
     const el = document.createElement('div');
     el.className = 'hud-toast';
+    el.setAttribute('role', 'status');
     el.textContent = text;
     this.root.appendChild(el);
     setTimeout(() => el.remove(), 1600);

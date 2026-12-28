@@ -114,7 +114,11 @@ export class Grapple {
     // aim at the cursor when there is one, otherwise up and forward
     const p = ctx.input.pointer;
     let ax, ay;
-    if (p.has) {
+    const { aim, lastDevice } = ctx.input;
+    if (['gamepad', 'touch'].includes(lastDevice) && Math.hypot(aim.x, aim.y) > 0.28) {
+      ax = aim.x;
+      ay = aim.y;
+    } else if (p.has && !['gamepad', 'touch'].includes(lastDevice)) {
       const world = ctx.camera.screenToWorld(p.x, p.y);
       ax = world.x - this.origin.x;
       ay = world.y - this.origin.y;

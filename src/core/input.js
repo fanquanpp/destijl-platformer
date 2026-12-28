@@ -10,32 +10,16 @@
  * player's jump buffer work across frames.
  */
 
-const BINDINGS = {
-  left:    ['ArrowLeft', 'KeyA'],
-  right:   ['ArrowRight', 'KeyD'],
-  up:      ['ArrowUp', 'KeyW'],
-  down:    ['ArrowDown', 'KeyS'],
-  jump:    ['Space', 'ArrowUp', 'KeyW', 'KeyZ', 'KeyJ'],
-  dash:    ['ShiftLeft', 'ShiftRight', 'KeyX', 'KeyK'],
-  grapple: ['KeyF', 'KeyQ'],
-  pause:   ['Escape', 'KeyP'],
-  restart: ['KeyR'],
-  mute:    ['KeyM'],
-  confirm: ['Enter', 'NumpadEnter'],
-  back:    ['Escape', 'Backspace'],
-  debug:   ['Backquote'],
-  // Menu actions are deliberately separate from the gameplay ones: arrows must
-  // never activate a menu item, and space must never move the highlight.
-  menuUp:      ['ArrowUp', 'KeyW'],
-  menuDown:    ['ArrowDown', 'KeyS'],
-  menuConfirm: ['Space', 'Enter', 'NumpadEnter'],
-  menuBack:    ['Escape', 'Backspace'],
-};
+import { bindingsFor } from './bindings.js';
+import { t } from './i18n.js';
 
 /** codes that would otherwise scroll or trigger browser shortcuts */
-const SWALLOW = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace']);
+const SWALLOW = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter', 'Backspace']);
 
 const GAMEPAD = {
+  left: [14], right: [15],
+  menuUp: [12], menuDown: [13], menuConfirm: [0], menuBack: [1],
+  decrease: [14], increase: [15],
   jump: [0, 3],      // A / Y
   dash: [1, 2],      // B / X
   grapple: [4, 5],   // LB / RB
@@ -48,6 +32,7 @@ const TRIGGER_DEADZONE = 0.4;
 
 export class Input {
   constructor(target = window) {
+    this.bindings = bindingsFor({});
     this.keys = new Set();
     this.pressed = new Set();       // queued edge events
     this.gamepadButtons = new Set();
@@ -55,17 +40,25 @@ export class Input {
     this.touchState = new Map();    // action -> bool
     this.touchPressed = new Set();
     this.enabled = true;
-    this.lastDevice = 'keyboard';
+    this.lastDevice = this.isTouch ? 'touch' : 'keyboard';
     this._listeners = [];
     /** aim state for the grapple: normalised device coords in [-1, 1], y up */
     this.pointer = { x: 0, y: 0, has: false, down: false };
 
     this._onKeyDown = (e) => {
-      if (SWALLOW.has(e.code) && !e.metaKey && !e.ctrlKey) e.preventDefault();
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (this.capture && (e.code === 'Escape' || /^(Key[A-Z]|Digit[0-9])$/.test(e.code))) {
+        e.preventDefault();
+        if (!e.repeat) this.capture(e.code);
+        return;
+      }
+      if (e.target?.type === 'range' && ['ArrowLeft', 'ArrowRight'].includes(e.code)) return;
+      if (SWALLOW.has(e.code)) e.preventDefault();
+      this.lastDevice = 'keyboard';
       if (e.repeat) return;
       this.keys.add(e.code);
-      for (const action in BINDINGS) {
-        if (BINDINGS[action].includes(e.code)) {
+      for (const action in this.bindings) {
+        if (this.bindings[action].includes(e.code)) {
           this.pressed.add(action);
           if (action === 'jump' || action === 'dash') this.lastDevice = 'keyboard';
         }
@@ -73,6 +66,7 @@ export class Input {
     };
     this._onKeyUp = (e) => { this.keys.delete(e.code); };
     this._onBlur = () => {
+      this.flush();
       this.keys.clear();
       this.gamepadButtons.clear();
       this.touchState.clear();
@@ -86,19 +80,22 @@ export class Input {
 
     // pointer: used both for grapple aim and for the right mouse button
     this._onPointerMove = (e) => {
+      if (e.pointerType === 'touch') return;
       this.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       this.pointer.y = -((e.clientY / window.innerHeight) * 2 - 1);
       this.pointer.has = true;
+      if (e.pointerType === 'mouse') this.lastDevice = 'mouse';
     };
     this._onPointerDown = (e) => {
       if (e.button !== 2) return;
       e.preventDefault();
+      this._onPointerMove(e);
       this.pointer.down = true;
       this.pressed.add('grapple');
       this.lastDevice = 'mouse';
     };
     this._onPointerUp = (e) => { if (e.button === 2) this.pointer.down = false; };
-    this._onContextMenu = (e) => e.preventDefault();
+    this._onContextMenu = (e) => { if (e.target.id === 'scene') e.preventDefault(); };
 
     window.addEventListener('pointermove', this._onPointerMove);
     window.addEventListener('pointerdown', this._onPointerDown);
@@ -112,6 +109,7 @@ export class Input {
     );
 
     this._buildTouchControls();
+    this.aim = { x: 0, y: 0 };
   }
 
   destroy() {
@@ -127,7 +125,7 @@ export class Input {
     if (action === 'grapple' && this.pointer.down) return true;
     if (this._touchDown(action)) return true;
     if (this._padDown(action)) return true;
-    const codes = BINDINGS[action];
+    const codes = this.bindings[action];
     if (!codes) return false;
     for (const c of codes) if (this.keys.has(c)) return true;
     return false;
@@ -136,6 +134,9 @@ export class Input {
   /** true once per press; consumes the event */
   takePress(action) {
     if (!this.enabled) return false;
+    // Let a thumb establish a drag direction before launching the rope.
+    if (action === 'grapple' && this.touchState.get(action) &&
+        performance.now() < this.aimDeadline && Math.hypot(this.aim.x, this.aim.y) < 0.6) return false;
     if (this.touchPressed.delete(action)) return true;
     if (this.padPressed.delete(action)) return true;
     return this.pressed.delete(action);
@@ -174,6 +175,9 @@ export class Input {
     this.pressed.clear();
     this.padPressed.clear();
     this.touchPressed.clear();
+    this.touchState.clear();
+    this.touchEl?.querySelectorAll('.is-down').forEach((el) => el.classList.remove('is-down'));
+    this.pointer.down = false;
   }
 
   /**
@@ -189,11 +193,19 @@ export class Input {
 
   _pollGamepad() {
     if (!navigator.getGamepads) return;
-    const pads = navigator.getGamepads();
+    if (this.gamepadDenied) return;
+    let pads;
+    try { pads = navigator.getGamepads(); }
+    catch { this.gamepadDenied = true; return; } // Some embeds deny gamepad access.
     let pad = null;
     for (const p of pads) if (p && p.connected) { pad = p; break; }
     this.pad = pad;
-    if (!pad) { this.gamepadButtons.clear(); return; }
+    if (!pad) {
+      if (this.lastDevice === 'gamepad') this.lastDevice = this.isTouch ? 'touch' : 'keyboard';
+      this.gamepadButtons.clear();
+      if (!this.touchState.get('grapple')) this.aim.x = this.aim.y = 0;
+      return;
+    }
 
     const now = new Set();
     for (const action in GAMEPAD) {
@@ -202,9 +214,20 @@ export class Input {
         if (b && (b.pressed || b.value > TRIGGER_DEADZONE)) now.add(action);
       }
     }
-    for (const action of now) if (!this.gamepadButtons.has(action)) this.padPressed.add(action);
+    if (this._stickY() < -0.6) now.add('menuUp');
+    if (this._stickY() > 0.6) now.add('menuDown');
+    if (!this.touchState.get('grapple')) {
+      this.aim.x = pad.axes[2] ?? 0;
+      this.aim.y = -(pad.axes[3] ?? 0);
+      if (this._stickX() || Math.hypot(this.aim.x, this.aim.y) > STICK_DEADZONE) this.lastDevice = 'gamepad';
+    }
+    for (const action of now) {
+      if (!this.gamepadButtons.has(action)) {
+        this.padPressed.add(action);
+        this.lastDevice = 'gamepad';
+      }
+    }
     this.gamepadButtons = now;
-    if (this.padPressed.size) this.lastDevice = 'gamepad';
   }
 
   _padDown(action) { return this.gamepadButtons.has(action); }
@@ -231,17 +254,15 @@ export class Input {
     if (!this.isTouch) return;
     const el = document.createElement('div');
     el.className = 'touch-controls';
-    el.innerHTML = `
-      <div class="touch-pad">
-        <button class="touch-btn" data-action="left" aria-label="Move left">◀</button>
-        <button class="touch-btn" data-action="right" aria-label="Move right">▶</button>
-      </div>
-      <div class="touch-pad">
-        <button class="touch-btn" data-action="dash" aria-label="Dash">DASH</button>
-        <button class="touch-btn touch-jump" data-action="jump" aria-label="Jump">JUMP</button>
-      </div>`;
-    document.getElementById('hud')?.appendChild(el);
+    const button = (action) => '<button type="button" class="touch-btn touch-' + action +
+      '" data-action="' + action + '"></button>';
+    el.innerHTML = '<div class="touch-pad">' + button('left') + button('right') +
+      '</div><div class="touch-pad">' + button('grapple') + button('dash') + button('jump') +
+      '</div>' + button('pause');
+    document.getElementById('app').appendChild(el);
     this.touchEl = el;
+    el.hidden = true;
+    this.labelTouch();
 
     const set = (action, down, btn) => {
       if (down && !this.touchState.get(action)) this.touchPressed.add(action);
@@ -251,7 +272,21 @@ export class Input {
 
     for (const btn of el.querySelectorAll('.touch-btn')) {
       const action = btn.dataset.action;
-      const press = (e) => { e.preventDefault(); set(action, true, btn); this.lastDevice = 'touch'; };
+      const press = (e) => {
+        e.preventDefault();
+        btn.setPointerCapture(e.pointerId);
+        set(action, true, btn);
+        this.lastDevice = 'touch';
+        if (action === 'grapple') {
+          this.aim = { x: 0, y: 0 };
+          this.aimDeadline = performance.now() + 170;
+          this.dragStart = { x: e.clientX, y: e.clientY };
+        }
+      };
+      btn.addEventListener('pointermove', (e) => {
+        if (action !== 'grapple' || !this.touchState.get(action)) return;
+        this.aim = { x: (e.clientX - this.dragStart.x) / 40, y: (this.dragStart.y - e.clientY) / 40 };
+      });
       const release = (e) => { e.preventDefault(); set(action, false, btn); };
       btn.addEventListener('pointerdown', press);
       btn.addEventListener('pointerup', release);
@@ -259,5 +294,20 @@ export class Input {
       btn.addEventListener('pointerleave', release);
       btn.addEventListener('contextmenu', (e) => e.preventDefault());
     }
+  }
+
+  labelTouch() {
+    for (const btn of this.touchEl?.querySelectorAll('button') ?? []) {
+      const action = btn.dataset.action;
+      const label = t('key.' + action);
+      btn.setAttribute('aria-label', label);
+      btn.textContent = ({ left: '◀', right: '▶', pause: 'Ⅱ' })[action] ?? label;
+    }
+  }
+
+  showTouch(show, grapple) {
+    if (!this.touchEl) return;
+    this.touchEl.hidden = !show;
+    this.touchEl.querySelector('.touch-grapple').hidden = !grapple;
   }
 }

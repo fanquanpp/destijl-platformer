@@ -108,9 +108,16 @@ export class AssetLibrary {
   _loadTexture(name, url) {
     return new Promise((resolve, reject) => {
       const loader = new THREE.TextureLoader();
+      let expired = false;
+      const timer = setTimeout(() => {
+        expired = true;
+        reject(new Error('texture timeout'));
+      }, 8000);
       loader.load(
         url,
         (tex) => {
+          clearTimeout(timer);
+          if (expired) { tex.dispose(); return; }
           tex.colorSpace = THREE.SRGBColorSpace;
           tex.anisotropy = 4;
           tex.wrapS = THREE.ClampToEdgeWrapping;
@@ -119,13 +126,13 @@ export class AssetLibrary {
           resolve(tex);
         },
         undefined,
-        () => reject(new Error(`could not load ${url}`)),
+        () => { clearTimeout(timer); reject(new Error(`could not load ${url}`)); },
       );
     });
   }
 
   async _loadSample(name, url, ctx) {
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const raw = await res.arrayBuffer();
     if (raw.byteLength < 64) throw new Error('empty audio');

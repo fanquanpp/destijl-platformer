@@ -405,3 +405,50 @@ html[lang^="zh"] .hud-label { letter-spacing: .1em; }
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Controls share the same primary colours and square outlines as the HUD. */
+[hidden] { display: none !important; }
+#scene.aim { cursor: crosshair; }
+.touch-controls {
+  z-index: 25;
+  padding: 0 max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  gap: 4px;
+}
+.touch-pad { gap: clamp(3px, 1vw, 12px); }
+.touch-btn, .touch-btn.touch-jump {
+  width: clamp(46px, 16vw, 76px); height: clamp(46px, 16vw, 76px);
+  font-size: clamp(10px, 2.7vw, 14px); padding: 0;
+}
+.touch-grapple { background: var(--yellow); }
+.touch-pause {
+  position: fixed; right: max(8px, env(safe-area-inset-right)); top: 70px;
+  width: 44px; height: 44px; pointer-events: auto;
+}
+input:focus-visible, button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+@media (max-width: 760px), (max-height: 530px) {
+  .screen { padding: 4px; }
+  .panel, .panel-wide { max-height: 96dvh; width: 96vw; }
+  .panel-body { padding: 14px; }
+  .panel-band { height: 18px; }
+  .panel-foot { padding: 5px 12px 10px; gap: 6px; }
+  .btn { padding: 8px; min-height: 40px; font-size: 12px; white-space: normal; }
+  .title-hero h1 { font-size: clamp(27px, 9vw, 56px); }
+  .panel-title { font-size: clamp(20px, 6vw, 36px); overflow-wrap: anywhere; }
+  .cards { grid-template-columns: 1fr; }
+  .setting { grid-template-columns: minmax(60px, 1fr) minmax(70px, 1.5fr) auto; gap: 5px; }
+  .setting input { min-width: 0; width: 100%; }
+  .hud-cell, .hud-plate { padding: 4px; gap: 3px; min-width: 0; }
+  .hud-bar { min-height: 44px; }
+  .hud-value, .hud-plate .hud-value { font-size: clamp(12px, 3vw, 17px); }
+  .hud-label { font-size: 8px; letter-spacing: 0; }
+  .hud-cell .swatch, .hud-plate .hud-label { display: none; }
+  .hearts { gap: 2px; }
+  .heart { width: 10px; height: 12px; border-width: 2px; }
+  .touch-pause { top: 50px; }
+  .hud-hint { flex-wrap: wrap; gap: 4px; }
+  .controls { grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+}
+@media (max-height: 430px) {
+  .panel-foot { max-height: 33dvh; overflow-y: auto; }
+  .touch-btn:not(.touch-pause) { width: 54px; height: 54px; }
+}

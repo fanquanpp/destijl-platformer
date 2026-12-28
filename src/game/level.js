@@ -11,7 +11,7 @@
  *   6. other entities (coins, springs, checkpoints, the goal) react
  */
 import * as THREE from 'three';
-import { PALETTE, STYLE } from '../config.js';
+import { PALETTE, STYLE, PLAYER } from '../config.js';
 import { makeBlock, disposeTree, Z } from '../render/style.js';
 import { Backdrop } from '../render/background.js';
 import { normalizeLevel } from './levels.js';
@@ -163,20 +163,21 @@ export class Level {
 
   /** Hazard touching the player's feet — spikes hurt, lava kills. */
   hazardAt(cx, feetY) {
-    const probe = { x: cx - 0.3, y: feetY, w: 0.6, h: 0.26 };
+    const width = PLAYER.width - 2 * PLAYER.hazardInset;
+    const probe = { x: cx - width / 2, y: feetY, w: width, h: PLAYER.hazardHeight };
     for (const hz of this.hazardRects) if (overlaps(probe, hz)) return hz;
     return null;
   }
 
-  /** Is (x, y) inside a solid? Used for enemy ledge checks in some cases. */
+  /** Centre the player on the spawn tile. */
   spawnPoint() {
-    return { x: this.def.spawn[0] + 0.5 - 0.39, y: this.def.spawn[1] };
+    return { x: this.def.spawn[0] + (1 - PLAYER.width) / 2, y: this.def.spawn[1] };
   }
 
   checkpointPoint(index) {
     const cp = this.def.checkpoints[index];
     if (!cp) return this.spawnPoint();
-    return { x: cp[0] + 0.5 - 0.39, y: cp[1] };
+    return { x: cp[0] + (1 - PLAYER.width) / 2, y: cp[1] };
   }
 
   // ---- lifecycle -----------------------------------------------------------
