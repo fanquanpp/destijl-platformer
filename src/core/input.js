@@ -31,7 +31,8 @@ const STICK_DEADZONE = 0.28;
 const TRIGGER_DEADZONE = 0.4;
 
 export class Input {
-  constructor(target = window) {
+  constructor(target, viewport) {
+    this.viewport = viewport;
     this.bindings = bindingsFor({});
     this.keys = new Set();
     this.pressed = new Set();       // queued edge events
@@ -46,6 +47,7 @@ export class Input {
     this.pointer = { x: 0, y: 0, has: false, down: false };
 
     this._onKeyDown = (e) => {
+      if (e.target?.hasAttribute('data-rotate') && ['Space', 'Enter'].includes(e.code)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (this.capture && (e.code === 'Escape' || /^(Key[A-Z]|Digit[0-9])$/.test(e.code))) {
         e.preventDefault();
@@ -81,8 +83,9 @@ export class Input {
     // pointer: used both for grapple aim and for the right mouse button
     this._onPointerMove = (e) => {
       if (e.pointerType === 'touch') return;
-      this.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
-      this.pointer.y = -((e.clientY / window.innerHeight) * 2 - 1);
+      const point = viewport.point(e.clientX, e.clientY);
+      this.pointer.x = (point.x / viewport.width) * 2 - 1;
+      this.pointer.y = 1 - (point.y / viewport.height) * 2;
       this.pointer.has = true;
       if (e.pointerType === 'mouse') this.lastDevice = 'mouse';
     };
@@ -259,7 +262,15 @@ export class Input {
     el.innerHTML = '<div class="touch-pad">' + button('left') + button('right') +
       '</div><div class="touch-pad">' + button('grapple') + button('dash') + button('jump') +
       '</div>' + button('pause');
-    document.getElementById('app').appendChild(el);
+    const rotate = document.createElement('button');
+    rotate.type = 'button';
+    rotate.className = 'touch-rotate';
+    rotate.dataset.rotate = '';
+    rotate.innerHTML = '<span></span>';
+    rotate.addEventListener('click', () => this.viewport.toggle());
+    el.appendChild(rotate);
+    this.viewport.app.appendChild(el);
+    this.viewport.labels();
     this.touchEl = el;
     el.hidden = true;
     this.labelTouch();
@@ -280,12 +291,13 @@ export class Input {
         if (action === 'grapple') {
           this.aim = { x: 0, y: 0 };
           this.aimDeadline = performance.now() + 170;
-          this.dragStart = { x: e.clientX, y: e.clientY };
+          this.dragStart = this.viewport.point(e.clientX, e.clientY);
         }
       };
       btn.addEventListener('pointermove', (e) => {
         if (action !== 'grapple' || !this.touchState.get(action)) return;
-        this.aim = { x: (e.clientX - this.dragStart.x) / 40, y: (this.dragStart.y - e.clientY) / 40 };
+        const point = this.viewport.point(e.clientX, e.clientY);
+        this.aim = { x: (point.x - this.dragStart.x) / 40, y: (this.dragStart.y - point.y) / 40 };
       });
       const release = (e) => { e.preventDefault(); set(action, false, btn); };
       btn.addEventListener('pointerdown', press);
@@ -297,7 +309,7 @@ export class Input {
   }
 
   labelTouch() {
-    for (const btn of this.touchEl?.querySelectorAll('button') ?? []) {
+    for (const btn of this.touchEl?.querySelectorAll('.touch-btn') ?? []) {
       const action = btn.dataset.action;
       const label = t('key.' + action);
       btn.setAttribute('aria-label', label);

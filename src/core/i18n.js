@@ -22,6 +22,10 @@ export const LOCALES = [
 ];
 
 const EN = {
+  'rotate.guide': 'Turn your phone sideways or tap Rotate.',
+  'rotate.active': 'Landscape view',
+  'rotate.start': 'Rotate',
+  'rotate.restore': 'Auto-rotate',
   'save.export': 'Export progress',
   'save.import': 'Merge progress',
   'save.ok': 'Progress merged. Your settings are unchanged.',
@@ -218,6 +222,10 @@ const EN = {
 };
 
 const ZH = {
+  'rotate.guide': '建议横屏游玩，横握手机或点旋转。',
+  'rotate.active': '已切换横屏',
+  'rotate.start': '旋转',
+  'rotate.restore': '跟随设备',
   'save.export': '导出进度',
   'save.import': '合并进度',
   'save.ok': '进度已合并，当前设置保持不变。',

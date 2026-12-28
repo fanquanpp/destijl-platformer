@@ -16,7 +16,7 @@
 2. 在暂存目录完整验证后整体切换版本。使用 HTTPS，JavaScript 文件应返回 JavaScript MIME 类型。刷新 HTML、CSS 和模块缓存，避免新旧文件混用。不要删除玩家的站点数据。
 3. 用 `npm run serve:prefix` 模拟官方路径。官方发布完成后，在对应提交执行 `npm run verify:live`，逐文件与 GitHub Pages 对比。脚本只读取公开文件。
 4. FreeHub 独立维护副本、封面和收录信息。更新时请保留原有路径、作者与仓库链接，核对致谢页版本、第三关抓钩、触屏、暂停和存档。仅在画面发生明显变化时重新检查封面。
-5. 嵌入时允许脚本和手柄，提供键盘焦点和足够的可视区域。若要求存档导出，请允许下载。不同域名不能直接共享本地存储。
+5. 嵌入时允许脚本和手柄，提供键盘焦点和足够的可视区域。若要求存档导出，请允许下载。允许全屏与方向锁定可启用原生横屏，受限时使用页面内旋转。不同域名不能直接共享本地存储。
 
 ## Release checklist
 
@@ -24,4 +24,4 @@
 2. Stage the complete bundle before switching. Serve over HTTPS with JavaScript MIME types. Refresh HTML, CSS and module caches together. Keep site storage intact.
 3. Test the official subpath with `npm run serve:prefix`. After deployment, use `npm run verify:live` from the matching revision to compare the official public files with local bytes.
 4. FreeHub maintains its own copy, cover and listing. Retain the URLs, author and repository link. Check Credits, level III grapple, touch, pause and progress. Review the cover if the visuals change materially.
-5. Embeds need scripts, keyboard focus and room for controls. Allow gamepads and downloads for controller support and save export. Different origins have separate local storage.
+5. Embeds need scripts, keyboard focus and room for controls. Allow gamepads and downloads for controller support and save export. Allow fullscreen and orientation lock for native landscape. In-page rotation also works in restricted embeds. Different origins have separate local storage.

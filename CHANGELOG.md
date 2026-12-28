@@ -1,5 +1,10 @@
 # 更新记录 · Changelog
 
+## 1.1.1
+
+- 竖屏引导、横屏切换与嵌入页面旋转。旋转后同步调整触控和抓钩瞄准方向。
+- Added a portrait prompt, landscape toggle and in-page rotation for embeds. Pointer and grapple input follow the rotated view.
+
 ## 1.1.0
 
 - 修复触屏控件消失、暂停返回丢失现场和重玩重复计分。新增按键设置、手柄菜单导航、抓钩瞄准和清档确认。

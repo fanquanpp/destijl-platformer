@@ -14,6 +14,7 @@ import { Session } from './game/session.js';
 import * as THREE from 'three';
 import { PALETTE, SIM, PLAYER, SCORE, LEVEL_ORDER } from './config.js';
 import { bindingsFor } from './core/bindings.js';
+import { Viewport } from './core/viewport.js';
 import { Input } from './core/input.js';
 import { AudioEngine } from './core/audio.js';
 import { AssetLibrary } from './core/assets.js';
@@ -55,6 +56,8 @@ class Game {
     this.introTimer = 0;
     this.raf = 0;
 
+    this.viewport = new Viewport(document.getElementById('app'),
+      'ontouchstart' in window || navigator.maxTouchPoints > 0, () => this._resize());
     this._initRenderer();
     this._initSystems();
     this._bindGlobalEvents();
@@ -82,7 +85,7 @@ class Game {
   }
 
   _initSystems() {
-    this.input = new Input(window);
+    this.input = new Input(window, this.viewport);
     this.input.bindings = bindingsFor(this.save.settings.keys);
     this.menuTrail = [];
     this.audio = new AudioEngine();
@@ -93,7 +96,8 @@ class Game {
     // the rope is drawn in world space, so it is not parented to the player
     this.scene.add(this.player.grapple.mesh);
     this.hud = new Hud(document.getElementById('hud'));
-    this.screens = new Screens(document.getElementById('screens'), (action, data) => this.onAction(action, data));
+    this.screens = new Screens(document.getElementById('screens'),
+      (action, data) => this.onAction(action, data), this.viewport);
 
     /** shared context handed to every entity update */
     this.ctx = {
@@ -130,8 +134,9 @@ class Game {
   }
 
   _resize() {
-    const w = window.innerWidth;
-    const h = Math.max(1, window.innerHeight);
+    this.viewport.update();
+    const w = Math.max(1, this.viewport.width);
+    const h = Math.max(1, this.viewport.height);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(3000000 / (w * h))));
     this.renderer.setSize(w, h, false);
     this.camera.resize(w / h);
@@ -186,6 +191,7 @@ class Game {
       this._applyStaticText();
       this.hud.refreshLabels();
       this.input.labelTouch();
+      this.viewport.labels();
       this._refreshScreen();
     });
 

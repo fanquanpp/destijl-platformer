@@ -44,7 +44,8 @@ const btn = (action, label, { variant = '', key = '', payload = '', primary = fa
   </button>`;
 
 export class Screens {
-  constructor(root, onAction) {
+  constructor(root, onAction, viewport) {
+    this.viewport = viewport;
     this.root = root;
     this.onAction = onAction;
     this.name = null;
@@ -91,6 +92,14 @@ export class Screens {
     this.name = name;
     this.data = data;
     this.root.innerHTML = html;
+    if (this.viewport.touch && (name === 'title' || name === 'pause')) {
+      const guide = document.createElement('div');
+      guide.className = 'rotate-guide';
+      guide.innerHTML = '<p data-rotate-note></p><button type="button" data-rotate><span></span></button>';
+      guide.querySelector('button').addEventListener('click', () => this.viewport.toggle());
+      this.root.querySelector('.panel-band').after(guide);
+      this.viewport.labels();
+    }
     this.root.classList.add('is-active');
     this.buttons = [...this.root.querySelectorAll('.btn, .card, input[type=range]')].filter((b) => !b.disabled && !b.classList.contains('is-locked'));
     this.focusIndex = Math.max(0, this.buttons.findIndex((b) => b.dataset.primary === 'true'));

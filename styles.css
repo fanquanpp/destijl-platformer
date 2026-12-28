@@ -452,3 +452,59 @@ input:focus-visible, button:focus-visible { outline: 3px solid var(--blue); outl
   .panel-foot { max-height: 33dvh; overflow-y: auto; }
   .touch-btn:not(.touch-pause) { width: 54px; height: 54px; }
 }
+
+/* Rotate the complete game including its DOM overlays in portrait embeds. */
+#app.rotated {
+  inset: 0 auto auto 0;
+  width: 100dvh; height: 100vw;
+  transform-origin: top left;
+  transform: translateX(100vw) rotate(90deg);
+}
+.rotated .panel, .rotated .panel-wide { width: min(760px, 96dvh); max-height: 96vw; }
+.rotated .panel-foot { max-height: 31vw; overflow-y: auto; }
+.rotated .panel-band { height: 12px; }
+.rotated .panel-body { padding: 12px; }
+.rotated .touch-controls {
+  padding: 0 max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-top));
+}
+.rotate-guide {
+  display: flex; align-items: center; gap: 10px; justify-content: space-between;
+  flex: 0 0 auto; background: var(--yellow); font-size: 13px; font-weight: 700;
+}
+.rotate-guide p { padding: 6px 0 6px 12px; line-height: 1.25; }
+[data-rotate] {
+  font: 700 13px var(--ui); min-height: 44px; padding: 6px 12px;
+  color: var(--white); background: var(--black); border: 0;
+  white-space: nowrap; cursor: pointer; touch-action: manipulation;
+}
+[data-rotate]::before {
+  content: ''; display: inline-block; vertical-align: middle; margin-right: 8px;
+  width: 22px; height: 20px; background: currentColor;
+  clip-path: polygon(0 100%, 0 20%, 63% 20%, 63% 0, 100% 30%, 63% 60%, 63% 40%, 18% 40%, 18% 100%);
+}
+[data-rotate][aria-pressed=true]::before { transform: scaleX(-1); }
+.rotate-guide button { margin-left: auto; }
+.touch-rotate {
+  pointer-events: auto; position: fixed; top: 70px;
+  right: calc(50px + max(8px, env(safe-area-inset-right)));
+  min-width: 44px; padding: 0; background: var(--white); color: var(--black);
+  border: var(--line) solid var(--black);
+}
+.touch-rotate::before { margin: 0; }
+.touch-rotate span { display: none; }
+@media (max-width: 760px), (max-height: 530px) {
+  .touch-rotate { top: 50px; }
+}
+
+.compact-landscape .title-layout:has(.title-hero) { display: block; }
+.compact-landscape .title-hero { display: grid; grid-template-columns: 1fr 42%; column-gap: 16px; align-items: start; }
+.compact-landscape .title-hero > :not(.menu) { grid-column: 1; }
+.compact-landscape .title-hero .menu { grid-column: 2; grid-row: 1 / span 6; gap: 5px; margin-top: 0; }
+.compact-landscape .title-hero h1 { font-size: clamp(23px, 4.6vmax, 42px); }
+.compact-landscape .title-hero .panel-lede { margin-top: 4px; font-size: 13px; line-height: 1.3; }
+.compact-landscape .title-hero .title-meta { margin-top: 8px; gap: 4px; }
+.compact-landscape .title-hero .chip { font-size: 10px; padding: 2px 4px; }
+.compact-landscape .title-hero + div, .compact-landscape .btn-key { display: none; }
+.compact-landscape .title-hero .btn { padding: 5px 9px; min-height: 38px; }
+.compact-landscape .panel-band { height: 12px; }
+.compact-landscape .panel-body { padding: 10px; }

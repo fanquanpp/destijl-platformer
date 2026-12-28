@@ -6,7 +6,7 @@ A De Stijl platformer built with three.js. Guide a red square through a grid of 
 
 ![Primary Forms gameplay showing the red square, a spring, moving platforms and a trail of yellow coins](docs/gameplay.png)
 
-**v1.1.0** · [Changes](CHANGELOG.md) · [Hosting guide](docs/hosting.md) · [Contributing](CONTRIBUTING.md)
+**v1.1.1** · [Changes](CHANGELOG.md) · [Hosting guide](docs/hosting.md) · [Contributing](CONTRIBUTING.md)
 
 ## Three levels
 
@@ -34,7 +34,7 @@ Hold jump for extra height. To swing, aim at a platform with the mouse and hold 
 
 **Gamepad** · Navigate with the D-pad or left stick, A to confirm and B to go back. In level III, aim with the right stick and hold LB/RB.
 
-**Touch** · Use the arrows, Jump and Dash. In level III, drag from Hook to aim or hold it to fire diagonally forward. Release to detach. Tap Ⅱ to pause. Landscape gives a wider view.
+**Touch** · Use the arrows, Jump and Dash. In level III, drag from Hook to aim or hold it to fire diagonally forward. Release to detach. Tap Ⅱ to pause. In portrait, turn your phone sideways or tap **Rotate** on the title or pause screen. The same control sits beside Pause during play. If orientation lock is unavailable, the game rotates inside the page. Tap again to follow the device.
 
 **Keyboard** · In Settings → Keyboard controls, select an action and press an unused letter or digit. P is reserved. Esc cancels. Arrow keys and other default shortcuts stay available.
 
