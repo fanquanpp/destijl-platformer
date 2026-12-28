@@ -266,6 +266,7 @@ const LEVEL_3 = {
   theme: 'level3',
   seed: 3303,
   targetTime: 170,
+  grapple: true,
   bounds: { w: 124, h: 26 },
 
   spawn: [2, 4],
