@@ -6,7 +6,7 @@
 
 ![第一关「原色构成」实机画面，红色方块前方是弹簧、移动平台和一串金币](docs/gameplay.png)
 
-**v1.1.1** · [更新记录](CHANGELOG.md) · [第三方部署](docs/hosting.md) · [贡献指南](CONTRIBUTING.md)
+**v1.1.1** · [下载游戏 ZIP](https://github.com/fanquanpp/destijl-platformer/releases/latest/download/destijl-platformer.zip) · [更新记录](CHANGELOG.md) · [第三方部署](docs/hosting.md) · [贡献指南](CONTRIBUTING.md)
 
 ## 三个关卡
 

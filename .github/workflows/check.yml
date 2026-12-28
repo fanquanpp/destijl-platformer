@@ -1,5 +1,9 @@
 name: Game checks
-on: [push, pull_request]
+on:
+  pull_request:
+  push:
+    branches: ['**']
+    tags: ['v*']
 permissions:
   contents: read
 jobs:
@@ -19,7 +23,35 @@ jobs:
       - run: python tools/verify-font.py
       - run: npm run test:browser
       - run: npm run package
+      - name: Prepare stable release
+        if: github.ref_type == 'tag'
+        run: python tools/prepare-release.py "$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: release-assets
+          path: dist/release/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: destijl-platformer
           path: dist/*.zip
+
+  publish:
+    needs: check
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+      - name: Publish verified game bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "COMPOSITION $GITHUB_REF_NAME" --notes-file notes.md \
+            destijl-platformer.zip SHA256SUMS

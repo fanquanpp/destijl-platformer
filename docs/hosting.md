@@ -10,6 +10,14 @@
 | Entry | `index.html` |
 | Local storage | `composition.destijl.save.v1` |
 
+## 镜像同步 · Mirror updates
+
+[最新稳定版 / Latest release](https://github.com/fanquanpp/destijl-platformer/releases/latest) · [Game ZIP](https://github.com/fanquanpp/destijl-platformer/releases/latest/download/destijl-platformer.zip) · [SHA256SUMS](https://github.com/fanquanpp/destijl-platformer/releases/latest/download/SHA256SUMS)
+
+FreeHub 可检查 [Releases API](https://api.github.com/repos/fanquanpp/destijl-platformer/releases/latest) 的 `tag_name`。发现新版本时，从同一次响应的 `assets` 获取 ZIP 和校验文件，验证成功后更新。请选用 `destijl-platformer.zip`，GitHub 自动附带的源码压缩包有额外目录层级。
+
+For automatic updates, poll the [latest release](https://api.github.com/repos/fanquanpp/destijl-platformer/releases/latest). When `tag_name` changes, use the `browser_download_url` entries for `destijl-platformer.zip` and `SHA256SUMS` from that same response. Run `sha256sum -c SHA256SUMS` before staging. Keep the previous deployment if validation fails.
+
 ## 发布
 
 1. 执行 `npm run package`，从 `dist/` 取得带版本号的 ZIP。解压到现有游戏目录，保持相对路径，保留 LICENSE、字体许可、three.js 许可和素材署名。

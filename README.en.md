@@ -6,7 +6,7 @@ A De Stijl platformer built with three.js. Guide a red square through a grid of 
 
 ![Primary Forms gameplay showing the red square, a spring, moving platforms and a trail of yellow coins](docs/gameplay.png)
 
-**v1.1.1** · [Changes](CHANGELOG.md) · [Hosting guide](docs/hosting.md) · [Contributing](CONTRIBUTING.md)
+**v1.1.1** · [Download game ZIP](https://github.com/fanquanpp/destijl-platformer/releases/latest/download/destijl-platformer.zip) · [Changes](CHANGELOG.md) · [Hosting guide](docs/hosting.md) · [Contributing](CONTRIBUTING.md)
 
 ## Three levels
 
